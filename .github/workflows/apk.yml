@@ -15,8 +15,16 @@ jobs:
         with:
           channel: stable
       - run: unzip yeux_lock.zip
-      - run: flutter create --platforms=android . && flutter build apk --release
+      - run: flutter create --platforms=android . && flutter build apk --release --build-number=${{ github.run_number }}
         working-directory: yeux_lock
+      - name: Signer avec ma clé
+        env:
+          CLE_BASE64: ${{ secrets.CLE_BASE64 }}
+          CLE_MDP: ${{ secrets.CLE_MDP }}
+        run: |
+          echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/cle.p12"
+          SIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          $SIGNER sign --ks "$RUNNER_TEMP/cle.p12" --ks-key-alias yeux --ks-pass env:CLE_MDP yeux_lock/build/app/outputs/flutter-apk/app-release.apk
       - run: gh release create "v${{ github.run_number }}" yeux_lock/build/app/outputs/flutter-apk/app-release.apk --title "Yeux Lock v${{ github.run_number }}"
         env:
           GH_TOKEN: ${{ github.token }}
