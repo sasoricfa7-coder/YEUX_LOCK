@@ -1,7 +1,9 @@
 name: APK
-on: [push, workflow_dispatch]
+on: workflow_dispatch
 permissions:
   contents: write
+env:
+  VERSION: 0.0.0-PreAlpha
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +22,7 @@ jobs:
       - run: unzip yeux_lock.zip
       - run: pip install numpy==2.1.3 pillow==11.0.0
       - run: python3 yeux_lock/tools/verifier.py IMAGE yeux_lock/IMAGE
-      - run: flutter create --platforms=android . && flutter build apk --release --build-number=${{ github.run_number }}
+      - run: flutter create --platforms=android . && flutter build apk --release --build-name=$VERSION --build-number=${{ github.run_number }}
         working-directory: yeux_lock
       - name: Signer avec ma clé
         env:
@@ -30,6 +32,9 @@ jobs:
           echo "$CLE_BASE64" | base64 -d > "$RUNNER_TEMP/cle.p12"
           SIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
           $SIGNER sign --ks "$RUNNER_TEMP/cle.p12" --ks-key-alias yeux --ks-pass env:CLE_MDP yeux_lock/build/app/outputs/flutter-apk/app-release.apk
-      - run: gh release create "v${{ github.run_number }}" yeux_lock/build/app/outputs/flutter-apk/app-release.apk --title "IrisLock v${{ github.run_number }}"
+      - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "v$VERSION" --yes --cleanup-tag || true
+          gh release create "v$VERSION" yeux_lock/build/app/outputs/flutter-apk/app-release.apk --title "IrisLock v$VERSION"
